@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+cpp/nuruloc_bench
+cpp/nuruloc_bench_cpu
+*.nbi
+*.nbc
+results_gpu.zip

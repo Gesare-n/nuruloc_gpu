@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nuruloc"
+version = "0.1.0"
+description = "GPU-accelerated Monte Carlo Localization for 2-D LiDAR robots (CUDA via Numba, plus a CUDA C++ benchmark)"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Nicole Gesare Onyiego" }]
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.24", "numba>=0.59", "matplotlib>=3.7"]
+
+[project.optional-dependencies]
+gpu = ["numba-cuda[cu12]"]
+dev = ["pytest>=7"]
+
+[tool.setuptools]
+packages = ["nuruloc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::RuntimeWarning"]  # numba warnings are filtered in tests/conftest.py, so numba is imported only after the simulator switch

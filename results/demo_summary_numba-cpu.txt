@@ -1,0 +1,5 @@
+backend: numba-cpu, particles: 10000, steps: 1145
+global localization converged after 103 steps (10.3 s of robot time)
+tracking error after convergence: mean 1.2 cm, max 10.0 cm, heading mean 0.07 deg
+kidnapped at step 600; recovered after 23 steps
+sensor update time: median 62.66 ms (1145 updates); wall time 75.0 s

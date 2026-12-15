@@ -1,0 +1,3 @@
+# Only needed if `from numba import cuda` does not find your GPU.
+# Newer Numba releases moved the CUDA target into this package.
+numba-cuda[cu12]

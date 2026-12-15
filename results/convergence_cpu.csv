@@ -1,0 +1,5 @@
+backend,particles,trials,success_rate,median_steps_to_converge,update_ms
+numba-cpu,2000,6,0.5,3,11.76
+numba-cpu,5000,6,0.333,3,30.1
+numba-cpu,10000,6,0.833,1,61.44
+numba-cpu,20000,6,0.667,0,182.48

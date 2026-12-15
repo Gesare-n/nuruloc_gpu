@@ -1,0 +1,8 @@
+backend,device,particles,beams,update_ms,step_ms,mrays_per_s,hz
+numpy,x86_64 (4 threads),1000,90,36.982,23.877,2.43,41.9
+numpy,x86_64 (4 threads),4000,90,131.628,132.237,2.73,7.6
+numpy,x86_64 (4 threads),16000,90,607.346,589.35,2.37,1.7
+numba-cpu,x86_64 (4 threads),1000,90,6.856,6.386,13.13,156.6
+numba-cpu,x86_64 (4 threads),4000,90,27.258,27.818,13.21,35.9
+numba-cpu,x86_64 (4 threads),16000,90,119.658,99.037,12.03,10.1
+numba-cpu,x86_64 (4 threads),64000,90,445.709,384.1,12.92,2.6

@@ -111,7 +111,7 @@ python benchmarks/bench.py              # speed of every available backend
 
 1. Open `notebooks/nuruloc_colab.ipynb` in Colab and choose **Runtime > Change runtime type > T4 GPU**.
 2. Put `nuruloc-gpu.zip` in a Google Drive folder called `NuruLoc` (or upload it when the first cell asks), then run the cells in order.
-3. Step 9 of the notebook pushes the project to a private GitHub repository using a token you create on github.com.
+3. Step 9 of the notebook saves the GPU results back to this repository, using a token you create on github.com.
 
 Or on any NVIDIA machine:
 

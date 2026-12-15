@@ -2,6 +2,8 @@
 
 **NuruLoc** works out where a robot is on a map, from a 2-D LiDAR scan and wheel odometry, by running a particle filter (Monte Carlo Localization) whose heavy part, millions of simulated laser rays per scan, runs as CUDA kernels on an NVIDIA GPU. *Nuru* is Swahili for "light".
 
+**Project page:** https://gesare-n.github.io/nuruloc_gpu/
+
 ![NuruLoc demo: the particle cloud finds the robot, loses it when the robot is kidnapped, and finds it again](results/demo_numba-cpu.gif)
 
 *The robot (blue ring) starts with no idea where it is: the orange particles cover the whole map. After a few scans they collapse onto the true pose. At 60 s the robot is "kidnapped" (teleported); the filter notices, re-searches and recovers within about 2 seconds of robot time.*
@@ -175,6 +177,6 @@ All code here is original. It builds on these ideas and projects:
 
 MIT, see `LICENSE`. Author: Nicole Gesare Onyiego, Mechatronic Engineering, Dedan Kimathi University of Technology.
 
-## Project page (optional)
+## Project page
 
-No website or custom domain is needed: this README is the project page. To also show it as a web page with GitHub Pages, go to the repository's Settings > Pages, choose "Deploy from a branch", branch `main`, folder `/ (root)`. The included `_config.yml` styles it. Pages on a private repository needs GitHub Pro, which is free for students with the GitHub Student Developer Pack; otherwise the repository has to be public.
+The project page is at **https://gesare-n.github.io/nuruloc_gpu/**. It is a single HTML file, `docs/index.html`, published by GitHub Pages from the `docs/` folder of the `main` branch, so editing that file and pushing updates the site. No custom domain is needed.

@@ -60,4 +60,4 @@ Measure on a Jetson, adaptive particle count (KLD-sampling) on the GPU, texture 
 
 ## Is a website or custom domain needed?
 
-No. A supervisor or recruiter expects a GitHub repository with a good README, which this already has. If a project page is wanted, GitHub Pages can show the README for free at `https://<username>.github.io/nuruloc_gpu/` (Settings > Pages > Deploy from branch > main, root). On a free account this needs the repository to be public, or GitHub Pro, which is free for students through the GitHub Student Developer Pack.
+No. A supervisor or recruiter expects a GitHub repository with a good README, which this already has. The free GitHub Pages site at https://gesare-n.github.io/nuruloc_gpu/ adds a one-page overview with the demo; it is built from `docs/index.html`.

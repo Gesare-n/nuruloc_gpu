@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NuruLoc: GPU-accelerated LiDAR localization for mobile robots</title>
+<meta name="description" content="A particle filter that finds a robot on a map from a 2-D LiDAR scan, with its ray casting running as CUDA kernels on an NVIDIA GPU. A mechatronic engineering project by Nicole Gesare Onyiego.">
+<meta property="og:title" content="NuruLoc: GPU-accelerated LiDAR localization">
+<meta property="og:description" content="Monte Carlo Localization with the heavy part on the GPU, so a robot can afford 10 to 100 times more particles.">
+<meta property="og:image" content="assets/snapshots.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #EDF0F2;   /* free space on an occupancy map */
+    --sheet: #F8F9FA;
+    --ink: #142033;     /* walls */
+    --muted: #4A5A6E;
+    --grid: #CDD5DD;
+    --amber: #C98417;   /* particles: the "nuru", the light */
+    --teal: #176F7E;    /* laser rays, links */
+    --measure: 66ch;
+    --wide: 1120px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Archivo", system-ui, sans-serif;
+    font-variation-settings: "wdth" 100;
+    font-size: 18px;
+    line-height: 1.55;
+  }
+  a { color: var(--teal); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; border-radius: 2px; }
+
+  .wrap { max-width: var(--wide); margin: 0 auto; padding: 0 24px; }
+  .text { max-width: var(--measure); }
+
+  /* Hero: the page opens on the map sheet itself */
+  .hero {
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+    background-position: -1px -1px;
+    border-bottom: 2px solid var(--ink);
+    padding: 56px 0 48px;
+  }
+  .hero h1 {
+    font-variation-settings: "wdth" 125;
+    font-weight: 900;
+    font-size: clamp(3.4rem, 13vw, 9.5rem);
+    line-height: 0.88;
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+  .hero h1 .dot { color: var(--amber); }
+  .hero .lede {
+    font-size: clamp(1.2rem, 2.4vw, 1.6rem);
+    line-height: 1.35;
+    max-width: 34ch;
+    margin: 20px 0 0;
+    font-weight: 500;
+  }
+  .hero .byline { color: var(--muted); margin: 12px 0 0; font-size: 1rem; }
+  .hero .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 36px; }
+  .btn {
+    display: inline-block;
+    padding: 11px 18px;
+    border: 2px solid var(--ink);
+    color: var(--ink);
+    background: var(--sheet);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 1rem;
+  }
+  .btn.primary { background: var(--ink); color: var(--sheet); }
+  .btn:hover { background: var(--amber); color: var(--ink); border-color: var(--ink); }
+
+  .demo {
+    margin: 0;
+    background: var(--sheet);
+    border: 2px solid var(--ink);
+  }
+  .demo img { display: block; width: 100%; height: auto; }
+  .demo figcaption, figure.plain figcaption {
+    font-size: 0.95rem;
+    color: var(--muted);
+    padding: 12px 16px;
+    max-width: 80ch;
+  }
+
+  main section { padding: 64px 0 8px; }
+  h2 {
+    font-variation-settings: "wdth" 112;
+    font-weight: 800;
+    font-size: clamp(1.7rem, 3.4vw, 2.3rem);
+    line-height: 1.1;
+    margin: 0 0 18px;
+  }
+  h3 { font-weight: 700; font-size: 1.15rem; margin: 28px 0 8px; }
+  p { margin: 0 0 16px; }
+
+  /* The pipeline really is a sequence, once per scan */
+  ol.pipeline { list-style: none; margin: 8px 0 0; padding: 0; counter-reset: k; max-width: 78ch; }
+  ol.pipeline li {
+    counter-increment: k;
+    display: grid;
+    grid-template-columns: 3rem 1fr;
+    gap: 0 14px;
+    padding: 14px 0;
+    border-top: 1px solid var(--grid);
+  }
+  ol.pipeline li::before {
+    content: counter(k);
+    font-variation-settings: "wdth" 125;
+    font-weight: 900;
+    font-size: 1.6rem;
+    line-height: 1.1;
+    color: var(--amber);
+  }
+  ol.pipeline code { font-size: 0.9em; }
+  ol.pipeline strong { display: block; }
+
+  code, pre { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+  code { font-size: 0.88em; background: #E1E6EA; padding: 1px 5px; border-radius: 3px; }
+  pre {
+    background: var(--ink);
+    color: #E7ECF1;
+    padding: 18px 20px;
+    overflow-x: auto;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    max-width: 80ch;
+    margin: 0 0 16px;
+  }
+  pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+  pre .c { color: #9FB0C2; }
+
+  .ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 40px; max-width: 980px; }
+  .ideas div { border-top: 2px solid var(--ink); padding-top: 12px; }
+  .ideas h3 { margin-top: 0; }
+  .ideas p { font-size: 0.97rem; color: #26344A; }
+
+  .table-scroll { overflow-x: auto; max-width: 100%; margin: 0 0 16px; }
+  table { border-collapse: collapse; font-size: 0.97rem; min-width: 520px; }
+  th, td { text-align: left; padding: 9px 18px 9px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  th { font-weight: 700; border-bottom: 2px solid var(--ink); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; padding-right: 0; padding-left: 18px; }
+  tr.pending td { color: var(--muted); font-style: italic; }
+  .big { font-weight: 800; }
+
+  .note {
+    border-left: 4px solid var(--amber);
+    background: var(--sheet);
+    padding: 12px 16px;
+    max-width: 78ch;
+    font-size: 0.97rem;
+  }
+
+  figure.plain { margin: 24px 0; background: var(--sheet); border: 1px solid var(--grid); }
+  figure.plain img { display: block; width: 100%; height: auto; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .pair figure.plain { margin: 0; }
+
+  ul.reading { padding-left: 1.1em; max-width: var(--measure); }
+  ul.reading li { margin-bottom: 8px; }
+
+  footer {
+    margin-top: 72px;
+    border-top: 2px solid var(--ink);
+    padding: 24px 0 40px;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  @media (max-width: 720px) {
+    body { font-size: 17px; }
+    .hero { padding-top: 36px; }
+    .pair { grid-template-columns: 1fr; }
+    ol.pipeline li { grid-template-columns: 2.2rem 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .demo img.anim { content: url("assets/snapshots.png"); }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>NuruLoc<span class="dot">.</span></h1>
+    <p class="lede">Finding a robot on a map from a LiDAR scan, by testing tens of thousands of guesses at once on a GPU.</p>
+    <p class="byline">A mechatronic engineering project by Nicole Gesare Onyiego, Dedan Kimathi University of Technology. <i>Nuru</i> is Swahili for light.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/Gesare-n/nuruloc_gpu">View the code on GitHub</a>
+      <a class="btn" href="https://github.com/Gesare-n/nuruloc_gpu/blob/main/docs/REPORT.md">Read the full report</a>
+      <a class="btn" href="https://colab.research.google.com/github/Gesare-n/nuruloc_gpu/blob/main/notebooks/nuruloc_colab.ipynb">Run it on a free GPU</a>
+    </div>
+    <figure class="demo">
+      <img class="anim" src="assets/demo.gif" width="1440" height="960"
+           alt="Animation of a warehouse map. Orange particles start spread over the whole map, collapse onto the robot's true position after a few scans, scatter again when the robot is teleported, and find it a second time.">
+      <figcaption>The robot (blue ring) starts with no idea where it is, so the orange particles cover the whole map. After a few scans they collapse onto its true pose. At 60 seconds the robot is teleported to a new spot; the filter notices, searches again and finds it within about 2 seconds of robot time.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section id="problem">
+    <h2>The problem it solves</h2>
+    <div class="text">
+      <p>Most indoor robots work out where they are with a particle filter, called Monte Carlo Localization (AMCL in ROS 2 Nav2). Each particle is one guess of the robot's position and heading. For every guess the robot simulates what its LiDAR would see from there and compares that with the real scan. Good guesses survive, bad ones are dropped.</p>
+      <p>More particles make the filter more reliable, especially when the robot starts lost or gets picked up and moved. But each particle needs a full simulated scan, so on a CPU the count is capped at a few thousand to keep up with the sensor. NuruLoc moves the whole filter onto the GPU, where every particle and every laser beam can be worked on in parallel.</p>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>What happens on every scan</h2>
+    <p class="text">The map is turned into a distance field and uploaded to the GPU once. After that, each LiDAR scan runs through these kernels, and only the pose estimate comes back to the CPU.</p>
+    <ol class="pipeline">
+      <li><div><strong>Move the particles</strong>Each particle is moved by the wheel odometry plus random noise, so the cloud spreads the way real wheel slip would. <code>k_motion</code></div></li>
+      <li><div><strong>Cast the rays and score each guess</strong>One thread block per particle. Its threads march the 360 beams through the distance field in parallel, compare each simulated range with the measured one, and add up the log-likelihood in shared memory. <code>k_loglik</code></div></li>
+      <li><div><strong>Normalise the weights</strong>A max, a sum of exponentials and a scale turn scores into weights, and give the effective sample size that decides whether to resample. <code>k_max</code>, <code>k_exp_sum</code>, <code>k_scale</code></div></li>
+      <li><div><strong>Resample and recover</strong>Strong particles are copied and weak ones dropped. If the scans suddenly stop matching, fresh random particles are injected so a moved robot can be found again. <code>k_gather</code></div></li>
+      <li><div><strong>Report the pose</strong>A weighted mean of all particles gives the position, heading and how spread out the cloud still is. <code>k_estimate</code></div></li>
+    </ol>
+  </section>
+
+  <section id="ideas">
+    <h2>Design choices</h2>
+    <div class="ideas">
+      <div>
+        <h3>Jump through empty space</h3>
+        <p>Rays march on a distance field, so each step jumps as far as the nearest wall allows. A 10 m ray through an open aisle takes a handful of steps instead of 200 cells, and stays within about 2 cm of an exact trace on a 5 cm map.</p>
+      </div>
+      <div>
+        <h3>Never store the big matrix</h3>
+        <p>Ray casting and scoring run in one fused kernel, so the particles by beams table of expected ranges (23 million numbers at 256k particles) is never written to GPU memory.</p>
+      </div>
+      <div>
+        <h3>One source for CPU and GPU</h3>
+        <p>The core maths is written once and compiled both with <code>numba.njit</code> and <code>numba.cuda.jit</code>, so the two versions cannot drift apart. A test checks the compiled GPU code stays in 32-bit floats.</p>
+      </div>
+      <div>
+        <h3>Also in CUDA C++</h3>
+        <p>The same algorithm is written in CUDA C++ with a shared host and device core, and is cross-checked against an OpenMP CPU build.</p>
+      </div>
+      <div>
+        <h3>Two ways to resample</h3>
+        <p>Exact systematic resampling, and Metropolis resampling (Murray and others, 2016), which needs no prefix sum and stays fully on the GPU.</p>
+      </div>
+      <div>
+        <h3>Ready for a real robot</h3>
+        <p>A ROS 2 node takes <code>/scan</code>, <code>/odom</code> and <code>/map</code> like AMCL does, and reads maps made with <code>slam_toolbox</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="results">
+    <h2>Results so far</h2>
+
+    <h3>Accuracy in simulation</h3>
+    <p class="text">10,000 particles, a 24 m by 16 m warehouse map and LiDAR noise like an RPLIDAR A1.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Measure</th><th class="num">Result</th></tr></thead>
+        <tbody>
+          <tr><td>Finding the robot from a lost start</td><td class="num">103 scans (10.3 s)</td></tr>
+          <tr><td>Position error once found</td><td class="num"><span class="big">1.2 cm</span> mean, 10 cm max</td></tr>
+          <tr><td>Heading error once found</td><td class="num">0.07° mean</td></tr>
+          <tr><td>Finding it again after it is moved</td><td class="num"><span class="big">23 scans</span> (2.3 s)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="text">A simulation has a perfect map and no wheel slip on carpet, so 3 to 10 cm is the realistic target on real hardware.</p>
+
+    <div class="pair">
+      <figure class="plain">
+        <img src="assets/snapshots.png" width="2310" height="374" loading="lazy" alt="Five snapshots of the particle cloud: spread over the map, narrowing, locked on, scattered after the robot is moved, and locked on again.">
+        <figcaption>The particle cloud from a lost start, through the move, to recovery.</figcaption>
+      </figure>
+      <figure class="plain">
+        <img src="assets/error.png" width="990" height="550" loading="lazy" alt="Graph of position error over time: high at the start, near zero after convergence, a spike when the robot is moved, then near zero again.">
+        <figcaption>Position error over the whole run.</figcaption>
+      </figure>
+    </div>
+
+    <h3>Speed</h3>
+    <p class="text">Time to process one scan of 90 beams, median of several runs. The CPU numbers come from a 4-thread cloud machine.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Version</th><th class="num">1k particles</th><th class="num">4k</th><th class="num">16k</th><th class="num">64k</th></tr></thead>
+        <tbody>
+          <tr><td>NumPy, 1 core</td><td class="num">37 ms</td><td class="num">132 ms</td><td class="num">607 ms</td><td class="num">too slow</td></tr>
+          <tr><td>Numba CPU, 4 threads</td><td class="num">6.9 ms</td><td class="num">27 ms</td><td class="num">120 ms</td><td class="num">446 ms</td></tr>
+          <tr><td>CUDA C++ CPU reference, OpenMP</td><td class="num"></td><td class="num"></td><td class="num">105 ms</td><td class="num">390 ms</td></tr>
+          <tr class="pending"><td>GPU (Numba CUDA and CUDA C++)</td><td class="num" colspan="4">being measured on a Colab T4</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The CPU manages about 13 million rays per second, so it keeps up with a 10 Hz LiDAR only up to about 16,000 particles. The GPU kernels are tested for correctness in Numba's CUDA simulator; their speed will be added here once they have been timed on a real GPU.</p>
+    <figure class="plain" style="max-width: 900px;">
+      <img src="assets/benchmark_cpu.png" width="1320" height="480" loading="lazy" alt="Chart of update time against particle count for the NumPy and Numba CPU versions, both rising in a straight line on log axes.">
+      <figcaption>CPU update time grows in step with particle count.</figcaption>
+    </figure>
+  </section>
+
+  <section id="run">
+    <h2>Run it yourself</h2>
+    <p class="text">On any computer with Python 3.10 or newer:</p>
+<pre><code>git clone https://github.com/Gesare-n/nuruloc_gpu.git
+cd nuruloc_gpu
+pip install -r requirements.txt
+python -m pytest -q                      <span class="c"># CUDA kernels run in the simulator</span>
+python demo.py --particles 10000 --gif   <span class="c"># figures and GIF in results/</span>
+python benchmarks/bench.py               <span class="c"># speed of every available version</span></code></pre>
+    <p class="text">On a GPU: open the <a href="https://colab.research.google.com/github/Gesare-n/nuruloc_gpu/blob/main/notebooks/nuruloc_colab.ipynb">Colab notebook</a>, choose Runtime, then Change runtime type, then T4 GPU, and run the cells in order. On your own NVIDIA machine, run the tests with <code>NURULOC_REAL_GPU=1</code> to compile the kernels for the real card.</p>
+  </section>
+
+  <section id="more">
+    <h2>Read more</h2>
+    <ul class="reading">
+      <li><a href="https://github.com/Gesare-n/nuruloc_gpu/blob/main/docs/REPORT.md">Project report</a>: background, method, implementation, testing and results.</li>
+      <li><a href="https://github.com/Gesare-n/nuruloc_gpu/blob/main/docs/PROPOSAL.md">Project proposal</a>: aims, scope and plan.</li>
+      <li><a href="https://github.com/Gesare-n/nuruloc_gpu#readme">README</a>: the code layout and how each part fits together.</li>
+    </ul>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>NuruLoc by Nicole Gesare Onyiego. Code under the MIT licence on <a href="https://github.com/Gesare-n/nuruloc_gpu">GitHub</a>.</p>
+  </div>
+</footer>
+
+</body>
+</html>

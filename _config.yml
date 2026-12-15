@@ -1,4 +1,0 @@
-title: NuruLoc
-description: GPU-accelerated LiDAR localization for mobile robots
-theme: jekyll-theme-cayman
-exclude: [tests, benchmarks, cpp, ros2, nuruloc, notebooks, maps, "*.py", "*.toml", "requirements*.txt"]
